@@ -38,14 +38,14 @@
             <small class="muted">Para cambiar el saldo, registra un movimiento de stock.</small>
           }
           @if (form.controls.stock.touched && form.controls.stock.invalid) {
-            <small class="field-error">El stock no puede ser negativo.</small>
+            <small class="field-error">Ingresa 0 o un valor positivo, con hasta 8 dígitos enteros y 4 decimales.</small>
           }
         </div>
         <div>
           <label for="insumo-minimo">Nivel mínimo de stock</label>
-          <input id="insumo-minimo" type="number" min="0" step="0.0001" formControlName="stockMinimo" />
+          <input id="insumo-minimo" type="number" [min]="stockMinimoPermitido" step="0.0001" formControlName="stockMinimo" />
           @if (form.controls.stockMinimo.touched && form.controls.stockMinimo.invalid) {
-            <small class="field-error">El mínimo no puede ser negativo.</small>
+            <small class="field-error">Ingresa un mínimo de {{ stockMinimoPermitido }} o más, con hasta 8 dígitos enteros y 4 decimales.</small>
           }
         </div>
       </div>

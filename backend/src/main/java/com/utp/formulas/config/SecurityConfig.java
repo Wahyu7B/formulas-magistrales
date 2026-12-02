@@ -10,7 +10,7 @@ import org.springframework.security.crypto.password.*;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationConverter;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
-import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.http.HttpMethod;
 import org.springframework.web.cors.*;
 import java.util.List;
@@ -26,7 +26,9 @@ public class SecurityConfig {
     SecurityFilterChain filtros(HttpSecurity http, UsuarioRepository usuarios) throws Exception {
         JwtAuthenticationConverter converter = new JwtAuthenticationConverter();
         converter.setJwtGrantedAuthoritiesConverter(jwt -> usuarios.findByUsername(jwt.getSubject())
-            .map(u -> List.<org.springframework.security.core.GrantedAuthority>of(new SimpleGrantedAuthority("ROLE_" + u.getRol()))).orElse(List.of()));
+            .filter(usuario -> usuario.isActivo())
+            .map(u -> List.<org.springframework.security.core.GrantedAuthority>of(new SimpleGrantedAuthority("ROLE_" + u.getRol())))
+            .orElseThrow(() -> new BadCredentialsException("Cuenta inactiva o inexistente")));
         http.csrf(csrf -> csrf.disable());
         http.cors(cors -> {});
         http.sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS));

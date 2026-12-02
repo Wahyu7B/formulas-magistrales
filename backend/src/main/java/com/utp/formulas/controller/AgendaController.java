@@ -37,14 +37,14 @@ public class AgendaController {
     @PutMapping("/citas/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     @PreAuthorize("hasAnyRole('ADMIN','ATENCION')")
-    public void editarCita(@PathVariable long id, @Valid @RequestBody NuevaCita datos) {
+    public void editarCita(@PathVariable @Positive long id, @Valid @RequestBody NuevaCita datos) {
         agenda.editarCita(id, datos.pacienteId(), datos.fecha(), datos.motivo());
     }
 
     @PatchMapping("/citas/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     @PreAuthorize("hasAnyRole('ADMIN','ATENCION')")
-    public void cerrarCita(@PathVariable long id, @Valid @RequestBody EstadoCita datos) {
+    public void cerrarCita(@PathVariable @Positive long id, @Valid @RequestBody EstadoCita datos) {
         agenda.cerrarCita(id, datos.estado());
     }
 
@@ -61,14 +61,14 @@ public class AgendaController {
     @PutMapping("/recetas/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     @PreAuthorize("hasAnyRole('ADMIN','QUIMICO')")
-    public void editarReceta(@PathVariable long id, @Valid @RequestBody NuevaReceta datos) {
+    public void editarReceta(@PathVariable @Positive long id, @Valid @RequestBody NuevaReceta datos) {
         agenda.editarReceta(id, datos.formulaId(), datos.fecha(), datos.referencia());
     }
 
     @DeleteMapping("/recetas/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     @PreAuthorize("hasAnyRole('ADMIN','QUIMICO')")
-    public void darDeBajaReceta(@PathVariable long id) {
+    public void darDeBajaReceta(@PathVariable @Positive long id) {
         agenda.darDeBajaReceta(id);
     }
 }

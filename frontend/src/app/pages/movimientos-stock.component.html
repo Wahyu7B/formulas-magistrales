@@ -34,7 +34,7 @@
           <label for="movement-amount">Cantidad</label>
           <input id="movement-amount" type="number" min="0.0001" step="0.0001" formControlName="cantidad" />
           @if (form.controls.cantidad.touched && form.controls.cantidad.invalid) {
-            <small class="field-error">Ingresa una cantidad mayor que cero.</small>
+            <small class="field-error">Ingresa una cantidad mayor que cero, con hasta 8 dígitos enteros y 4 decimales.</small>
           }
         </div>
         <div>

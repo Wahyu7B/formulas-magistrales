@@ -3,6 +3,7 @@ import lombok.RequiredArgsConstructor;
 import static com.utp.formulas.dto.ApiDtos.*;
 import com.utp.formulas.service.PacienteService;
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.Positive;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.http.ResponseEntity;
@@ -23,7 +24,7 @@ public class PacienteController {
     }
     @GetMapping("/{id}")
     
-    public PacienteResponse obtener(@PathVariable Long id) {
+    public PacienteResponse obtener(@PathVariable @Positive Long id) {
         return PacienteResponse.of(pacientes.obtenerActivo(id));
     }
     @PostMapping
@@ -36,13 +37,13 @@ public class PacienteController {
     @PutMapping("/{id}")
     @PreAuthorize("hasAnyRole('ADMIN', 'ATENCION')")
     
-    public PacienteResponse editar(@PathVariable Long id, @Valid @RequestBody PacienteRequest req) {
+    public PacienteResponse editar(@PathVariable @Positive Long id, @Valid @RequestBody PacienteRequest req) {
         return pacientes.guardar(id, req);
     }
     @DeleteMapping("/{id}")
     @PreAuthorize("hasAnyRole('ADMIN', 'ATENCION')")
     
-    public ResponseEntity<Void> eliminar(@PathVariable Long id) {
+    public ResponseEntity<Void> eliminar(@PathVariable @Positive Long id) {
         pacientes.eliminar(id);
         return ResponseEntity.noContent().build();
     }

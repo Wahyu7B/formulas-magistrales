@@ -24,14 +24,15 @@ export class MovimientosStockComponent implements OnInit {
 
   readonly form = this.fb.nonNullable.group({
     insumoId: [0, [Validators.required, Validators.min(1)]],
-    tipo: ["INGRESO", [Validators.required]],
-    cantidad: [1, [Validators.required, Validators.min(0.0001)]],
+    tipo: ["INGRESO", [Validators.required, Validators.pattern(/^(INGRESO|EGRESO)$/)]],
+    cantidad: [1, [Validators.required, Validators.min(0.0001), Validators.pattern(/^\d{1,8}(\.\d{1,4})?$/)]],
     motivo: ["", [Validators.required, Validators.maxLength(250), Validators.pattern(/\S/)]],
   });
 
   ngOnInit(): void {
     this.cargar();
   }
+
 
   cargar(): void {
     this.cargando.set(true);
@@ -63,7 +64,7 @@ export class MovimientosStockComponent implements OnInit {
     }).pipe(finalize(() => this.cargando.set(false))).subscribe({
       next: () => {
         this.aviso.set("Movimiento registrado y stock actualizado.");
-        this.form.controls.cantidad.setValue(1);
+        this.form.controls.cantidad.reset(1);
         this.form.controls.motivo.setValue("");
         this.cargar();
       },

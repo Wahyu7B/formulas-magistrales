@@ -1,9 +1,18 @@
 ﻿# Prepara PostgreSQL, compila el backend, instala las dependencias necesarias e inicia API y Angular en segundo plano. Guarda logs e identificadores para poder detenerlos.
-param([switch]$SoloBackend)
+param([switch]$SoloBackend, [switch]$PedirAdmin)
 $ErrorActionPreference = 'Stop'
 $Materiales = Split-Path -Parent $PSScriptRoot
 $Proyecto = Split-Path -Parent $PSScriptRoot
 $Runtime = Join-Path $Materiales '.runtime'
+New-Item -ItemType Directory -Path $Runtime -Force | Out-Null
+if ($PedirAdmin -and (-not $env:ADMIN_INICIAL_USUARIO -or [Text.Encoding]::UTF8.GetByteCount([string]$env:ADMIN_INICIAL_CLAVE) -lt 12 -or [Text.Encoding]::UTF8.GetByteCount([string]$env:ADMIN_INICIAL_CLAVE) -gt 72)) {
+    $env:ADMIN_INICIAL_USUARIO = 'admin'
+    do {
+        $ClaveAdmin = Read-Host 'Clave web de admin (12 a 72 caracteres si son ASCII)' -AsSecureString
+        $env:ADMIN_INICIAL_CLAVE = [System.Net.NetworkCredential]::new('', $ClaveAdmin).Password
+        $LargoClave = [Text.Encoding]::UTF8.GetByteCount($env:ADMIN_INICIAL_CLAVE)
+    } until ($LargoClave -ge 12 -and $LargoClave -le 72 -and -not [string]::IsNullOrWhiteSpace($env:ADMIN_INICIAL_CLAVE))
+}
 & (Join-Path $PSScriptRoot 'Preparar-Postgres.ps1')
 $Backend = Join-Path $Proyecto 'backend'
 $Frontend = Join-Path $Proyecto 'frontend'
@@ -24,9 +33,7 @@ $PuertoFrontend = Get-NetTCPConnection -State Listen -LocalPort 4202 -ErrorActio
 if ($PuertoBackend -or ($PuertoFrontend -and -not $SoloBackend)) {
     throw 'Un puerto de la aplicación está ocupado (8082 o 4202). Si ya la iniciaste, abre http://localhost:4202; para reiniciar usa Detener.ps1.'
 }
-$PropiedadJava = (& java.exe -XshowSettings:properties -version 2>&1 | Select-String '^\s+java.home =').ToString()
-$CarpetaJava = $PropiedadJava.Split('=', 2)[1].Trim()
-$Java = Join-Path $CarpetaJava 'bin/java.exe'
+$Java = (Get-Command java.exe -CommandType Application | Select-Object -First 1).Source
 if (-not $SoloBackend) { $Node = (Get-Command node.exe).Source }
 if (-not $env:JWT_SECRET) {
     $bytes = New-Object byte[] 32

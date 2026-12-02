@@ -73,8 +73,7 @@ export class FormulasComponent implements OnInit {
         [
           Validators.required,
           Validators.min(0.0001),
-          Validators.max(99999999),
-          Validators.pattern(/^[0-9]+(\.[0-9]{1,4})?$/),
+          Validators.pattern(/^\d{1,8}(\.\d{1,4})?$/),
         ],
       ],
       unidad: [

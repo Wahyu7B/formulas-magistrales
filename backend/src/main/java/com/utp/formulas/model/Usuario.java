@@ -20,4 +20,6 @@ public class Usuario {
     private String password;
     @Column(nullable = false, length = 15)
     private String rol;
+    @Column(nullable = false)
+    private boolean activo = true;
 }

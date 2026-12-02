@@ -1,0 +1,16 @@
+.role-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.role-actions select {
+  flex: 1 1 10rem;
+  min-width: 0;
+  width: auto;
+}
+
+.role-actions button {
+  flex: 0 0 auto;
+}

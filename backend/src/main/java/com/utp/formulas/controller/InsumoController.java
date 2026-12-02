@@ -3,6 +3,7 @@ package com.utp.formulas.controller;
 import com.utp.formulas.service.InsumoService;
 import static com.utp.formulas.dto.ApiDtos.*;
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.Positive;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -31,13 +32,13 @@ public class InsumoController {
 
     @PutMapping("/{id}")
     @PreAuthorize("hasAnyRole('ADMIN', 'QUIMICO')")
-    public InsumoResponse editar(@PathVariable Long id, @Valid @RequestBody InsumoRequest request) {
+    public InsumoResponse editar(@PathVariable @Positive Long id, @Valid @RequestBody InsumoRequest request) {
         return insumos.guardar(id, request);
     }
 
     @DeleteMapping("/{id}")
     @PreAuthorize("hasAnyRole('ADMIN', 'QUIMICO')")
-    public ResponseEntity<Void> eliminar(@PathVariable Long id) {
+    public ResponseEntity<Void> eliminar(@PathVariable @Positive Long id) {
         insumos.eliminar(id);
         return ResponseEntity.noContent().build();
     }

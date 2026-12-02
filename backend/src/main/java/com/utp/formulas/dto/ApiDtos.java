@@ -52,7 +52,8 @@ public final class ApiDtos {
     public record InsumoRequest(
         @NotBlank @Size(max = 100) String nombre,
         @NotNull @DecimalMin("0.0") @Digits(integer = 8, fraction = 4) BigDecimal stock,
-        @NotNull @DecimalMin("0.0") @Digits(integer = 8, fraction = 4) BigDecimal stockMinimo,
+        @NotNull @DecimalMin(value = "15", message = "El stock mínimo debe ser 15 o más")
+        @Digits(integer = 8, fraction = 4) BigDecimal stockMinimo,
         @NotBlank @Pattern(regexp = "g|ml|unidad") String unidad
     ) {}
     public record InsumoResponse(Long id, String nombre, BigDecimal stock, BigDecimal stockMinimo, String unidad, boolean bajoStock) {

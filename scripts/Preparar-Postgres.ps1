@@ -1,7 +1,8 @@
 # Verifica PostgreSQL local y crea bases separadas para la aplicación y sus pruebas.
 $ErrorActionPreference = 'Stop'
 $PgBin = 'C:\Program Files\PostgreSQL\18\bin'
-$env:PGPASSWORD = Read-Host 'Clave local del usuario postgres'
+$ClavePostgres = Read-Host 'Clave local del usuario postgres' -AsSecureString
+$env:PGPASSWORD = [System.Net.NetworkCredential]::new('', $ClavePostgres).Password
 $ready = & (Join-Path $PgBin 'pg_isready.exe') -h localhost -p 5432
 if ($LASTEXITCODE -ne 0) { throw 'PostgreSQL no acepta conexiones en localhost:5432.' }
 foreach ($db in @('formulas_avance3', 'formulas_avance3_test')) {

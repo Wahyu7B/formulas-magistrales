@@ -70,6 +70,61 @@ class Avance2IntegrationTest {
         return new PacienteRequest(dni, "Persona Demo", "Prueba", "900000001", "Dirección ficticia");
     }
     @Test
+    void adminCreaYDesactivaCuentasOperativas() throws Exception {
+        String admin = "Bearer " + token("admin");
+        String atencion = "Bearer " + token("atencion");
+        var alta = post("/api/usuarios").contentType(MediaType.APPLICATION_JSON)
+            .content("{\"username\":\"Nuevo_Quimico\",\"password\":\"Clave2026!\",\"rol\":\"QUIMICO\"}");
+        mvc.perform(alta.header("Authorization", atencion)).andExpect(status().isForbidden());
+        var respuesta = mvc.perform(post("/api/usuarios").header("Authorization", admin)
+            .contentType(MediaType.APPLICATION_JSON)
+            .content("{\"username\":\"Nuevo_Quimico\",\"password\":\"Clave2026!\",\"rol\":\"QUIMICO\"}"))
+            .andExpect(status().isCreated()).andExpect(jsonPath("$.usuario").value("nuevo_quimico"))
+            .andExpect(jsonPath("$.rol").value("QUIMICO")).andExpect(jsonPath("$.password").doesNotExist())
+            .andReturn().getResponse();
+        long id = json.readTree(respuesta.getContentAsString()).get("id").asLong();
+        String creado = "Bearer " + token("nuevo_quimico");
+        mvc.perform(get("/api/formulas").header("Authorization", creado)).andExpect(status().isOk());
+        mvc.perform(delete("/api/usuarios/{id}", id).header("Authorization", atencion))
+            .andExpect(status().isForbidden());
+        long adminId = usuarios.findByUsername("admin").orElseThrow().getId();
+        mvc.perform(delete("/api/usuarios/{id}", adminId).header("Authorization", admin))
+            .andExpect(status().isNotFound());
+        mvc.perform(delete("/api/usuarios/{id}", id).header("Authorization", admin))
+            .andExpect(status().isNoContent());
+        mvc.perform(get("/api/formulas").header("Authorization", creado)).andExpect(status().isUnauthorized());
+        mvc.perform(post("/api/auth/login").contentType(MediaType.APPLICATION_JSON)
+            .content(json.writeValueAsString(new LoginRequest("nuevo_quimico", "Clave2026!"))))
+            .andExpect(status().isUnauthorized());
+        mvc.perform(get("/api/usuarios").header("Authorization", admin))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(4));
+        mvc.perform(post("/api/usuarios").header("Authorization", admin).contentType(MediaType.APPLICATION_JSON)
+            .content("{\"username\":\"nuevo_quimico\",\"password\":\"Clave2026!\",\"rol\":\"QUIMICO\"}"))
+            .andExpect(status().isConflict());
+        mvc.perform(post("/api/usuarios").header("Authorization", admin).contentType(MediaType.APPLICATION_JSON)
+            .content("{\"username\":\"otro_admin\",\"password\":\"Clave2026!\",\"rol\":\"ADMIN\"}"))
+            .andExpect(status().isBadRequest());
+    }
+    @Test
+    void rechazaIdentificadoresFiltrosYClavesFueraDeLimite() throws Exception {
+        String admin = "Bearer " + token("admin");
+        mvc.perform(get("/api/pacientes/0").header("Authorization", admin))
+            .andExpect(status().isBadRequest()).andExpect(jsonPath("$.mensaje").exists());
+        mvc.perform(get("/api/formulas").param("pacienteId", "-1").header("Authorization", admin))
+            .andExpect(status().isBadRequest());
+        mvc.perform(get("/api/formulas").param("nombre", "a".repeat(121)).header("Authorization", admin))
+            .andExpect(status().isBadRequest());
+        mvc.perform(delete("/api/recetas/0").header("Authorization", admin))
+            .andExpect(status().isBadRequest());
+        String claveExtensa = "\u00e9".repeat(37);
+        mvc.perform(post("/api/auth/registro").contentType(MediaType.APPLICATION_JSON)
+            .content(json.writeValueAsString(new RegistroRequest("cuenta_prueba", claveExtensa))))
+            .andExpect(status().isBadRequest());
+        mvc.perform(post("/api/auth/login").contentType(MediaType.APPLICATION_JSON)
+            .content(json.writeValueAsString(new LoginRequest("admin", claveExtensa))))
+            .andExpect(status().isBadRequest());
+    }
+    @Test
     void soloAdminAsignaRolesOperativosYElPermisoCambiaConElMismoToken() throws Exception {
         String admin = "Bearer " + token("admin");
         String usuario = "Bearer " + token("usuario");
@@ -95,20 +150,50 @@ class Avance2IntegrationTest {
     void salidaRechazadaYEdicionDeCatalogoConservanSaldo() throws Exception {
         String admin = "Bearer " + token("admin");
         String tipo = MediaType.APPLICATION_JSON_VALUE;
+        mvc.perform(post("/api/insumos").header("Authorization", admin).contentType(tipo)
+            .content("{\"nombre\":\"Envase\",\"stock\":15,\"stockMinimo\":14.9999,\"unidad\":\"unidad\"}"))
+            .andExpect(status().isBadRequest()).andExpect(jsonPath("$.campos.stockMinimo").exists());
+        mvc.perform(post("/api/insumos").header("Authorization", admin).contentType(tipo)
+            .content("{\"nombre\":\"Envase\",\"stock\":-0.0001,\"stockMinimo\":15,\"unidad\":\"unidad\"}"))
+            .andExpect(status().isBadRequest()).andExpect(jsonPath("$.campos.stock").exists());
+        for (BigDecimal stock : List.of(BigDecimal.ZERO, new BigDecimal("2.5"))) {
+            mvc.perform(post("/api/insumos").header("Authorization", admin).contentType(tipo)
+                .content(json.writeValueAsString(new InsumoRequest("Prueba " + stock, stock, BigDecimal.valueOf(15), "unidad"))))
+                .andExpect(status().isCreated()).andExpect(jsonPath("$.stock").value(stock.doubleValue()));
+        }
         String respuesta = mvc.perform(post("/api/insumos").header("Authorization", admin).contentType(tipo)
-            .content("{\"nombre\":\"Envase\",\"stock\":10,\"stockMinimo\":2,\"unidad\":\"unidad\"}"))
-            .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString();
+            .content("{\"nombre\":\"Envase\",\"stock\":15,\"stockMinimo\":15,\"unidad\":\"unidad\"}"))
+            .andExpect(status().isCreated()).andExpect(jsonPath("$.stockMinimo").value(15))
+            .andReturn().getResponse().getContentAsString();
         long id = json.readTree(respuesta).get("id").asLong();
         mvc.perform(post("/api/movimientos-stock").header("Authorization", admin).contentType(tipo)
             .content(json.writeValueAsString(new MovimientoStockRequest(id, "EGRESO", BigDecimal.valueOf(3), "Salida"))))
-            .andExpect(status().isOk()).andExpect(jsonPath("$.stockResultante").value(7));
+            .andExpect(status().isOk()).andExpect(jsonPath("$.stockResultante").value(12));
         mvc.perform(post("/api/movimientos-stock").header("Authorization", admin).contentType(tipo)
-            .content(json.writeValueAsString(new MovimientoStockRequest(id, "EGRESO", BigDecimal.valueOf(8), "Salida"))))
+            .content(json.writeValueAsString(new MovimientoStockRequest(id, "EGRESO", BigDecimal.valueOf(13), "Salida"))))
             .andExpect(status().isConflict());
         mvc.perform(put("/api/insumos/{id}", id).header("Authorization", admin).contentType(tipo)
-            .content("{\"nombre\":\"Envase\",\"stock\":10,\"stockMinimo\":3,\"unidad\":\"g\"}"))
-            .andExpect(status().isOk()).andExpect(jsonPath("$.stock").value(7))
+            .content("{\"nombre\":\"Envase\",\"stock\":10,\"stockMinimo\":14,\"unidad\":\"g\"}"))
+            .andExpect(status().isBadRequest()).andExpect(jsonPath("$.campos.stockMinimo").exists());
+        mvc.perform(put("/api/insumos/{id}", id).header("Authorization", admin).contentType(tipo)
+            .content("{\"nombre\":\"Envase\",\"stock\":10,\"stockMinimo\":18,\"unidad\":\"g\"}"))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.stock").value(12))
+            .andExpect(jsonPath("$.stockMinimo").value(18))
             .andExpect(jsonPath("$.unidad").value("unidad"));
+        for (BigDecimal cantidad : List.of(BigDecimal.ZERO, BigDecimal.ONE.negate())) {
+            mvc.perform(post("/api/movimientos-stock").header("Authorization", admin).contentType(tipo)
+                .content(json.writeValueAsString(new MovimientoStockRequest(id, "INGRESO", cantidad, "Compra"))))
+                .andExpect(status().isBadRequest());
+        }
+        mvc.perform(post("/api/movimientos-stock").header("Authorization", admin).contentType(tipo)
+            .content(json.writeValueAsString(new MovimientoStockRequest(id, "INGRESO", BigDecimal.ONE, "Compra"))))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.stockResultante").value(13));
+        mvc.perform(get("/api/movimientos-stock").header("Authorization", admin))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(2));
+        mvc.perform(get("/api/insumos").header("Authorization", admin))
+            .andExpect(status().isOk()).andExpect(jsonPath("$[0].stock").value(13));
+        mvc.perform(delete("/api/insumos/{id}", id).header("Authorization", admin))
+            .andExpect(status().isNoContent());
     }
     private FormulaRequest formulaRequest(String nombre, Long pacienteId) {
         return new FormulaRequest(nombre, "Envase de prueba", "Ejemplo académico", pacienteId,
@@ -130,6 +215,9 @@ class Avance2IntegrationTest {
         mvc.perform(post("/api/citas").header("Authorization", atencion)
             .contentType(MediaType.APPLICATION_JSON).content(datos)).andExpect(status().isCreated());
         long id = sql.queryForObject("SELECT id FROM citas WHERE paciente_id = ?", Long.class, paciente);
+        mvc.perform(put("/api/citas/{id}", id).header("Authorization", atencion)
+            .contentType(MediaType.APPLICATION_JSON).content(datos))
+            .andExpect(status().isNoContent());
         mvc.perform(patch("/api/citas/{id}", id).header("Authorization", atencion)
             .contentType(MediaType.APPLICATION_JSON).content("{\"estado\":\"ATENDIDA\"}"))
             .andExpect(status().isNoContent());
@@ -138,6 +226,14 @@ class Avance2IntegrationTest {
         mvc.perform(patch("/api/citas/{id}", id).header("Authorization", atencion)
             .contentType(MediaType.APPLICATION_JSON).content("{\"estado\":\"CANCELADA\"}"))
             .andExpect(status().isConflict());
+        mvc.perform(post("/api/citas").header("Authorization", atencion)
+            .contentType(MediaType.APPLICATION_JSON).content(datos)).andExpect(status().isCreated());
+        long segunda = sql.queryForObject("SELECT max(id) FROM citas WHERE paciente_id = ?", Long.class, paciente);
+        mvc.perform(patch("/api/citas/{id}", segunda).header("Authorization", atencion)
+            .contentType(MediaType.APPLICATION_JSON).content("{\"estado\":\"CANCELADA\"}"))
+            .andExpect(status().isNoContent());
+        assertThat(sql.queryForObject("SELECT estado FROM citas WHERE id = ?", String.class, segunda))
+            .isEqualTo("CANCELADA");
     }
 
     @Test
@@ -152,6 +248,9 @@ class Avance2IntegrationTest {
         mvc.perform(post("/api/recetas").header("Authorization", quimico)
             .contentType(MediaType.APPLICATION_JSON).content(datos)).andExpect(status().isCreated());
         long id = sql.queryForObject("SELECT id FROM recetas WHERE formula_id = ?", Long.class, formula);
+        mvc.perform(put("/api/recetas/{id}", id).header("Authorization", quimico)
+            .contentType(MediaType.APPLICATION_JSON).content(datos))
+            .andExpect(status().isNoContent());
         mvc.perform(delete("/api/recetas/{id}", id).header("Authorization", quimico)).andExpect(status().isNoContent());
         mvc.perform(get("/api/recetas").header("Authorization", atencion))
             .andExpect(status().isOk()).andExpect(jsonPath("$").isEmpty());
@@ -208,6 +307,11 @@ class Avance2IntegrationTest {
         mvc.perform(put("/api/formulas/" + id).header("Authorization", "Bearer " + token).contentType(MediaType.APPLICATION_JSON)
             .content(json.writeValueAsString(formulaRequest("Crema Editada", p)))).andExpect(status().isOk()).andExpect(jsonPath("$.nombre").value("Crema Editada"));
         assertThat(sql.queryForObject("select count(*) from ingredientes", Long.class)).isEqualTo(2);
+        mvc.perform(get("/api/formulas/{id}", id).header("Authorization", "Bearer " + token))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.nombre").value("Crema Editada"));
+        mvc.perform(get("/api/formulas").param("nombre", "Editada").param("pacienteId", p.toString())
+            .header("Authorization", "Bearer " + token))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(1));
         mvc.perform(get("/api/dashboard").header("Authorization", "Bearer " + token)).andExpect(jsonPath("$.totalPacientes").value(1)).andExpect(jsonPath("$.totalFormulas").value(1));
         mvc.perform(delete("/api/formulas/" + id).header("Authorization", "Bearer " + token)).andExpect(status().isNoContent());
         mvc.perform(get("/api/formulas").header("Authorization", "Bearer " + token)).andExpect(jsonPath("$.length()").value(0));

@@ -13,13 +13,28 @@ import org.springframework.web.server.ResponseStatusException;
 @RequiredArgsConstructor
 public class UsuariosService {
     private final JdbcTemplate jdbc;
+    private final AuthService auth;
 
     public record Cuenta(long id, String usuario, String rol) {}
     public record Cambio(long id, String cuenta, String realizadoPor, String anterior, String nuevo, OffsetDateTime fecha) {}
 
     public List<Cuenta> listar() {
-        return jdbc.query("SELECT id, username, rol FROM usuarios ORDER BY username",
+        return jdbc.query("SELECT id, username, rol FROM usuarios WHERE activo ORDER BY username",
             (rs, row) -> new Cuenta(rs.getLong("id"), rs.getString("username"), rs.getString("rol")));
+    }
+
+    @Transactional
+    public Cuenta crear(String username, String password, String rol) {
+        var usuario = auth.crearCuenta(username, password, rol);
+        return new Cuenta(usuario.getId(), usuario.getUsername(), usuario.getRol());
+    }
+
+    @Transactional
+    public void darDeBaja(long id) {
+        int filas = jdbc.update("UPDATE usuarios SET activo = FALSE WHERE id = ? AND activo AND rol <> 'ADMIN'", id);
+        if (filas == 0) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Cuenta operativa activa no encontrada");
+        }
     }
 
     public List<Cambio> historial() {
@@ -34,7 +49,7 @@ public class UsuariosService {
     @Transactional
     public Cuenta cambiarRol(long id, String rol, String realizadoPor) {
         List<Cuenta> cuentas = jdbc.query("""
-            SELECT id, username, rol FROM usuarios WHERE id = ? AND rol <> 'ADMIN' FOR UPDATE
+            SELECT id, username, rol FROM usuarios WHERE id = ? AND activo AND rol <> 'ADMIN' FOR UPDATE
             """, (rs, row) -> new Cuenta(rs.getLong("id"), rs.getString("username"), rs.getString("rol")),
             id);
         Cuenta cuenta = cuentas.stream().findFirst().orElseThrow(() ->

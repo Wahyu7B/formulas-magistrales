@@ -11,6 +11,7 @@ import { Insumo } from "../core/models";
   templateUrl: "./insumos.component.html",
 })
 export class InsumosComponent implements OnInit {
+  readonly stockMinimoPermitido = 15;
   private readonly api = inject(ApiService);
   private readonly fb = inject(FormBuilder);
   readonly auth = inject(AuthService);
@@ -23,8 +24,12 @@ export class InsumosComponent implements OnInit {
 
   readonly form = this.fb.nonNullable.group({
     nombre: ["", [Validators.required, Validators.maxLength(100), Validators.pattern(/\S/)]],
-    stock: [0, [Validators.required, Validators.min(0), Validators.max(99999999)]],
-    stockMinimo: [0, [Validators.required, Validators.min(0), Validators.max(99999999)]],
+    stock: [15, [Validators.required, Validators.min(0), Validators.pattern(/^\d{1,8}(\.\d{1,4})?$/)]],
+    stockMinimo: [this.stockMinimoPermitido, [
+      Validators.required,
+      Validators.min(this.stockMinimoPermitido),
+      Validators.pattern(/^\d{1,8}(\.\d{1,4})?$/),
+    ]],
     unidad: ["g", [Validators.required, Validators.pattern("g|ml|unidad")]],
   });
 
@@ -53,8 +58,8 @@ export class InsumosComponent implements OnInit {
     }
     this.form.reset({
       nombre: insumo?.nombre ?? "",
-      stock: insumo?.stock ?? 0,
-      stockMinimo: insumo?.stockMinimo ?? 0,
+      stock: insumo?.stock ?? 15,
+      stockMinimo: insumo?.stockMinimo ?? this.stockMinimoPermitido,
       unidad: insumo?.unidad ?? "g",
     });
     this.mostrando.set(true);
