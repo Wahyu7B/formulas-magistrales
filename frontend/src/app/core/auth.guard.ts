@@ -11,6 +11,12 @@ export const pacientesGuard: CanActivateFn = () => {
   const auth = inject(AuthService);
   if (!auth.vigente()) return inject(Router).createUrlTree(["/login"]);
   return (
-    auth.puedeVerPacientes() || inject(Router).createUrlTree(["/formulas"])
+    auth.puedeVerPacientes() || inject(Router).createUrlTree(["/dashboard"])
   );
+};
+export const adminGuard: CanActivateFn = () => {
+  const auth = inject(AuthService);
+  const router = inject(Router);
+  if (!auth.vigente()) return router.createUrlTree(["/login"]);
+  return auth.esAdmin() || router.createUrlTree(["/dashboard"]);
 };

@@ -36,7 +36,7 @@ export class DashboardComponent implements OnInit {
       .subscribe({
         next: (datos) => {
           this.datos.set(datos);
-          this.cargarFormulasRecientes();
+          if (this.auth.puedeVerPacientes()) this.cargarFormulasRecientes();
         },
         error: (error) => this.error.set(mensajeError(error)),
       });

@@ -1,0 +1,70 @@
+<div class="page-heading">
+  <div>
+    <h1>Usuarios y roles</h1>
+    <p class="muted">Asigna permisos de trabajo a las cuentas del sistema.</p>
+  </div>
+</div>
+@if (error()) { <p class="notice error" role="alert">{{ error() }}</p> }
+@if (aviso()) { <p class="notice success" role="status">{{ aviso() }}</p> }
+
+<section class="panel">
+  <h2>Cuentas registradas</h2>
+  <div class="table-wrap" [attr.aria-busy]="ocupado()">
+    <table>
+      <thead><tr><th>Usuario</th><th>Rol actual</th><th>Asignar rol</th></tr></thead>
+      <tbody>
+        @for (cuenta of cuentas(); track cuenta.id) {
+          <tr>
+            <td>{{ cuenta.usuario }}</td>
+            <td><span class="tag">{{ cuenta.rol }}</span></td>
+            <td>
+              @if (cuenta.rol === "ADMIN") {
+                <span class="muted">Cuenta administradora protegida</span>
+              } @else {
+                <div class="actions">
+                  <select #rol [attr.aria-label]="'Rol para ' + cuenta.usuario" [disabled]="ocupado()">
+                    <option value="QUIMICO" [selected]="cuenta.rol === 'QUIMICO'">Químico</option>
+                    <option value="ATENCION" [selected]="cuenta.rol === 'ATENCION'">Atención</option>
+                    <option value="USUARIO" [selected]="cuenta.rol === 'USUARIO'">Usuario</option>
+                  </select>
+                  <button class="btn secondary" type="button" [disabled]="ocupado()" (click)="guardar(cuenta, rol.value)">Guardar rol</button>
+                </div>
+              }
+            </td>
+          </tr>
+        } @empty {
+          <tr><td colspan="3">{{ ocupado() ? "Cargando cuentas…" : "No hay cuentas para mostrar." }}</td></tr>
+        }
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<section class="panel">
+  <div class="section-heading">
+    <h2>Cambios de rol recientes</h2>
+    <button class="btn secondary" type="button" (click)="cargarHistorial()">Actualizar historial</button>
+  </div>
+  @if (errorHistorial()) {
+    <p class="notice error" role="alert">{{ errorHistorial() }}</p>
+  } @else {
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Fecha</th><th>Cuenta</th><th>Anterior</th><th>Nuevo</th><th>Responsable</th></tr></thead>
+        <tbody>
+          @for (cambio of historial(); track cambio.id) {
+            <tr>
+              <td>{{ cambio.fecha | date:"dd/MM/yyyy HH:mm" }}</td>
+              <td>{{ cambio.cuenta }}</td>
+              <td>{{ cambio.anterior }}</td>
+              <td>{{ cambio.nuevo }}</td>
+              <td>{{ cambio.realizadoPor }}</td>
+            </tr>
+          } @empty {
+            <tr><td colspan="5">Aún no hay cambios de rol registrados.</td></tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  }
+</section>

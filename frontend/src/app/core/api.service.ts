@@ -3,7 +3,7 @@
 import { Injectable, inject } from "@angular/core";
 import { HttpClient, HttpErrorResponse } from "@angular/common/http";
 import { Dashboard, Formula, FormulaRequest, Insumo, MovimientoStock, Paciente } from "./models";
-export const API = "http://localhost:8082/api";
+export const API = "/api";
 export function mensajeError(error: HttpErrorResponse): string {
   if (error.status === 0)
     return "No se pudo conectar con el servicio. Inténtalo nuevamente.";

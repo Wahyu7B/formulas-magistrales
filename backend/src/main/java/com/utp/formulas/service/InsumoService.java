@@ -26,7 +26,7 @@ public class InsumoService {
         String nombre = request.nombre().trim();
         Insumo insumo = id == null
             ? new Insumo()
-            : insumos.findById(id).filter(Insumo::isActivo)
+            : insumos.buscarActivoParaActualizar(id)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Insumo no encontrado"));
 
         boolean duplicado = id == null
@@ -37,15 +37,17 @@ public class InsumoService {
         }
 
         insumo.setNombre(nombre);
-        insumo.setStock(request.stock());
         insumo.setStockMinimo(request.stockMinimo());
-        insumo.setUnidad(request.unidad());
+        if (id == null) {
+            insumo.setStock(request.stock());
+            insumo.setUnidad(request.unidad());
+        }
         return InsumoResponse.of(insumos.saveAndFlush(insumo));
     }
 
     @Transactional
     public void eliminar(Long id) {
-        Insumo insumo = insumos.findById(id).filter(Insumo::isActivo)
+        Insumo insumo = insumos.buscarActivoParaActualizar(id)
             .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Insumo no encontrado"));
         insumo.setActivo(false);
     }

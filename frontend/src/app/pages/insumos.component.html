@@ -34,6 +34,9 @@
         <div>
           <label for="insumo-stock">Stock disponible</label>
           <input id="insumo-stock" type="number" min="0" step="0.0001" formControlName="stock" />
+          @if (editando() !== null) {
+            <small class="muted">Para cambiar el saldo, registra un movimiento de stock.</small>
+          }
           @if (form.controls.stock.touched && form.controls.stock.invalid) {
             <small class="field-error">El stock no puede ser negativo.</small>
           }

@@ -8,12 +8,17 @@
         @if (auth.puedeVerPacientes()) {
           <a routerLink="/pacientes" routerLinkActive="active" ><span>♧</span> Pacientes</a >
         }
-        <a routerLink="/formulas" routerLinkActive="active" ><span>◈</span> Fórmulas</a >
+@if (auth.puedeVerPacientes()) {
+        <a routerLink="/formulas" routerLinkActive="active" ><span>◈</span> Fórmulas</a >
+        }
         <a routerLink="/insumos" routerLinkActive="active"><span>I</span> Insumos</a>
         <a routerLink="/movimientos-stock" routerLinkActive="active"><span>M</span> Movimientos de stock</a>
         @if (auth.puedeVerPacientes()) {
           <a routerLink="/citas" routerLinkActive="active">Citas</a>
           <a routerLink="/recetas" routerLinkActive="active">Recetas</a>
+        }
+        @if (auth.esAdmin()) {
+          <a routerLink="/usuarios" routerLinkActive="active">Usuarios y roles</a>
         }
       </nav>
     </aside>
@@ -33,6 +38,7 @@
 } @else {
   <router-outlet />
 }
+
 
 
 

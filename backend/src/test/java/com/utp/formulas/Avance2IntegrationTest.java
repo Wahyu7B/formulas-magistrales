@@ -19,6 +19,9 @@ import com.utp.formulas.repository.*;
 import com.utp.formulas.service.*;
 import java.util.List;
 import java.math.BigDecimal;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.util.Map;
 
 @SpringBootTest
 @AutoConfigureMockMvc
@@ -35,7 +38,12 @@ class Avance2IntegrationTest {
     @Autowired PasswordEncoder passwords;
     @BeforeEach
     void preparar() {
-        assertThat(sql.queryForObject("select current_database()", String.class)).isEqualTo("formulas_avance2_test");
+        assertThat(sql.queryForObject("select current_database()", String.class)).isEqualTo("formulas_avance3_test");
+        sql.update("delete from movimientos_stock");
+        sql.update("delete from insumos");
+        sql.update("delete from recetas");
+        sql.update("delete from citas");
+        sql.update("delete from historial_roles");
         sql.update("delete from ingredientes");
         sql.update("delete from formulas");
         sql.update("delete from pacientes");
@@ -61,9 +69,93 @@ class Avance2IntegrationTest {
     private PacienteRequest pacienteRequest(String dni) {
         return new PacienteRequest(dni, "Persona Demo", "Prueba", "900000001", "Dirección ficticia");
     }
+    @Test
+    void soloAdminAsignaRolesOperativosYElPermisoCambiaConElMismoToken() throws Exception {
+        String admin = "Bearer " + token("admin");
+        String usuario = "Bearer " + token("usuario");
+        Long id = usuarios.findByUsername("usuario").orElseThrow().getId();
+        mvc.perform(get("/api/usuarios").header("Authorization", usuario)).andExpect(status().isForbidden());
+        mvc.perform(get("/api/usuarios").header("Authorization", admin)).andExpect(status().isOk())
+            .andExpect(jsonPath("$[0].password").doesNotExist());
+        mvc.perform(patch("/api/usuarios/{id}/rol", id).header("Authorization", admin)
+            .contentType(MediaType.APPLICATION_JSON).content("{\"rol\":\"ADMIN\"}"))
+            .andExpect(status().isBadRequest());
+        mvc.perform(patch("/api/usuarios/{id}/rol", id).header("Authorization", admin)
+            .contentType(MediaType.APPLICATION_JSON).content("{\"rol\":\"ATENCION\"}"))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.rol").value("ATENCION"));
+        mvc.perform(get("/api/pacientes").header("Authorization", usuario)).andExpect(status().isOk());
+        mvc.perform(get("/api/usuarios/historial").header("Authorization", admin))
+            .andExpect(status().isOk()).andExpect(jsonPath("$[0].realizadoPor").value("admin"))
+            .andExpect(jsonPath("$[0].anterior").value("USUARIO"))
+            .andExpect(jsonPath("$[0].nuevo").value("ATENCION"));
+        mvc.perform(get("/api/usuarios/historial").header("Authorization", usuario)).andExpect(status().isForbidden());
+    }
+
+    @Test
+    void salidaRechazadaYEdicionDeCatalogoConservanSaldo() throws Exception {
+        String admin = "Bearer " + token("admin");
+        String tipo = MediaType.APPLICATION_JSON_VALUE;
+        String respuesta = mvc.perform(post("/api/insumos").header("Authorization", admin).contentType(tipo)
+            .content("{\"nombre\":\"Envase\",\"stock\":10,\"stockMinimo\":2,\"unidad\":\"unidad\"}"))
+            .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString();
+        long id = json.readTree(respuesta).get("id").asLong();
+        mvc.perform(post("/api/movimientos-stock").header("Authorization", admin).contentType(tipo)
+            .content(json.writeValueAsString(new MovimientoStockRequest(id, "EGRESO", BigDecimal.valueOf(3), "Salida"))))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.stockResultante").value(7));
+        mvc.perform(post("/api/movimientos-stock").header("Authorization", admin).contentType(tipo)
+            .content(json.writeValueAsString(new MovimientoStockRequest(id, "EGRESO", BigDecimal.valueOf(8), "Salida"))))
+            .andExpect(status().isConflict());
+        mvc.perform(put("/api/insumos/{id}", id).header("Authorization", admin).contentType(tipo)
+            .content("{\"nombre\":\"Envase\",\"stock\":10,\"stockMinimo\":3,\"unidad\":\"g\"}"))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.stock").value(7))
+            .andExpect(jsonPath("$.unidad").value("unidad"));
+    }
     private FormulaRequest formulaRequest(String nombre, Long pacienteId) {
         return new FormulaRequest(nombre, "Envase de prueba", "Ejemplo académico", pacienteId,
             List.of(new IngredienteRequest("Base", new BigDecimal("95"), "g"), new IngredienteRequest("Componente", new BigDecimal("5"), "g")));
+    }
+
+    @Test
+    void citasValidanFechaRolYTransicionDeEstado() throws Exception {
+        String atencion = "Bearer " + token("atencion");
+        String quimico = "Bearer " + token("quimico");
+        long paciente = pacientes.guardar(null, pacienteRequest("99000119")).id();
+        var fechaFutura = LocalDateTime.now().plusDays(1).withNano(0);
+        String datos = json.writeValueAsString(Map.of("pacienteId", paciente, "fecha", fechaFutura, "motivo", "Recojo"));
+        mvc.perform(post("/api/citas").header("Authorization", quimico)
+            .contentType(MediaType.APPLICATION_JSON).content(datos)).andExpect(status().isForbidden());
+        mvc.perform(post("/api/citas").header("Authorization", atencion).contentType(MediaType.APPLICATION_JSON)
+            .content(json.writeValueAsString(Map.of("pacienteId", paciente, "fecha", fechaFutura.minusDays(2), "motivo", "Recojo"))))
+            .andExpect(status().isBadRequest()).andExpect(jsonPath("$.campos.fecha").exists());
+        mvc.perform(post("/api/citas").header("Authorization", atencion)
+            .contentType(MediaType.APPLICATION_JSON).content(datos)).andExpect(status().isCreated());
+        long id = sql.queryForObject("SELECT id FROM citas WHERE paciente_id = ?", Long.class, paciente);
+        mvc.perform(patch("/api/citas/{id}", id).header("Authorization", atencion)
+            .contentType(MediaType.APPLICATION_JSON).content("{\"estado\":\"ATENDIDA\"}"))
+            .andExpect(status().isNoContent());
+        mvc.perform(get("/api/citas").header("Authorization", atencion))
+            .andExpect(status().isOk()).andExpect(jsonPath("$[0].estado").value("ATENDIDA"));
+        mvc.perform(patch("/api/citas/{id}", id).header("Authorization", atencion)
+            .contentType(MediaType.APPLICATION_JSON).content("{\"estado\":\"CANCELADA\"}"))
+            .andExpect(status().isConflict());
+    }
+
+    @Test
+    void recetasPermitenBajaLogicaSoloAlPersonalAutorizado() throws Exception {
+        String atencion = "Bearer " + token("atencion");
+        String quimico = "Bearer " + token("quimico");
+        long paciente = pacientes.guardar(null, pacienteRequest("99000120")).id();
+        long formula = formulas.guardar(null, formulaRequest("Base", paciente)).id();
+        String datos = json.writeValueAsString(Map.of("formulaId", formula, "fecha", LocalDate.now(), "referencia", "RX-987"));
+        mvc.perform(post("/api/recetas").header("Authorization", atencion)
+            .contentType(MediaType.APPLICATION_JSON).content(datos)).andExpect(status().isForbidden());
+        mvc.perform(post("/api/recetas").header("Authorization", quimico)
+            .contentType(MediaType.APPLICATION_JSON).content(datos)).andExpect(status().isCreated());
+        long id = sql.queryForObject("SELECT id FROM recetas WHERE formula_id = ?", Long.class, formula);
+        mvc.perform(delete("/api/recetas/{id}", id).header("Authorization", quimico)).andExpect(status().isNoContent());
+        mvc.perform(get("/api/recetas").header("Authorization", atencion))
+            .andExpect(status().isOk()).andExpect(jsonPath("$").isEmpty());
+        assertThat(sql.queryForObject("SELECT activo FROM recetas WHERE id = ?", Boolean.class, id)).isFalse();
     }
     @Test
     void jwtRealPermiteLoginYRechazaTokenAusenteOManipulado() throws Exception {
@@ -73,9 +165,9 @@ class Avance2IntegrationTest {
             .andExpect(status().isOk()).andExpect(jsonPath("$.totalPacientes").value(0));
     }
     @Test
-    void usuarioConsultaPeroNoPuedeModificarNiVerPacientes() throws Exception {
+    void usuarioPublicoNoPuedeConsultarDatosClinicos() throws Exception {
         String token = token("usuario");
-        mvc.perform(get("/api/formulas").header("Authorization", "Bearer " + token)).andExpect(status().isOk());
+        mvc.perform(get("/api/formulas").header("Authorization", "Bearer " + token)).andExpect(status().isForbidden());
         mvc.perform(get("/api/pacientes").header("Authorization", "Bearer " + token)).andExpect(status().isForbidden());
         Long p = pacientes.guardar(null, pacienteRequest("99000101")).id();
         mvc.perform(post("/api/formulas").header("Authorization", "Bearer " + token).contentType(MediaType.APPLICATION_JSON)

@@ -44,6 +44,13 @@ export class InsumosComponent implements OnInit {
     this.error.set("");
     this.aviso.set("");
     this.editando.set(insumo?.id ?? null);
+    if (insumo) {
+      this.form.controls.stock.disable();
+      this.form.controls.unidad.disable();
+    } else {
+      this.form.controls.stock.enable();
+      this.form.controls.unidad.enable();
+    }
     this.form.reset({
       nombre: insumo?.nombre ?? "",
       stock: insumo?.stock ?? 0,

@@ -17,6 +17,7 @@ import java.util.List;
 @Transactional(readOnly = true)
 @RequiredArgsConstructor
 public class MovimientoStockService {
+    private static final BigDecimal STOCK_MAXIMO = new BigDecimal("99999999.9999");
     private final InsumoRepository insumos;
     private final MovimientoStockRepository movimientos;
 
@@ -27,7 +28,7 @@ public class MovimientoStockService {
 
     @Transactional
     public MovimientoStockResponse registrar(MovimientoStockRequest request) {
-        Insumo insumo = insumos.findById(request.insumoId()).filter(Insumo::isActivo)
+        Insumo insumo = insumos.buscarActivoParaActualizar(request.insumoId())
             .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Insumo no encontrado"));
 
         BigDecimal nuevoStock = request.tipo().equals("INGRESO")
@@ -36,6 +37,9 @@ public class MovimientoStockService {
 
         if (nuevoStock.signum() < 0) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "El egreso supera el stock disponible");
+        }
+        if (nuevoStock.compareTo(STOCK_MAXIMO) > 0) {
+            throw new ResponseStatusException(HttpStatus.UNPROCESSABLE_ENTITY, "El saldo supera el máximo permitido");
         }
 
         insumo.setStock(nuevoStock);

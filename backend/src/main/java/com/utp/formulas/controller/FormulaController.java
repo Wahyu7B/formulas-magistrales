@@ -11,7 +11,7 @@ import java.util.List;
 
 @RestController
 @RequestMapping("/api/formulas")
-@PreAuthorize("hasAnyRole('ADMIN', 'QUIMICO', 'ATENCION', 'USUARIO')")
+@PreAuthorize("hasAnyRole('ADMIN', 'QUIMICO', 'ATENCION')")
 @RequiredArgsConstructor
 public class FormulaController {
     private final FormulaService formulas;

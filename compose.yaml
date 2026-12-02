@@ -1,0 +1,43 @@
+services:
+  db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: formulas_magistrales
+      POSTGRES_USER: formulas
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?Configura DB_PASSWORD}
+    volumes:
+      - formulas_db:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "formulas", "-d", "formulas_magistrales"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+    restart: unless-stopped
+
+  api:
+    build: ./backend
+    environment:
+      DB_URL: jdbc:postgresql://db:5432/formulas_magistrales
+      DB_USER: formulas
+      DB_PASSWORD: ${DB_PASSWORD:?Configura DB_PASSWORD}
+      JWT_SECRET: ${JWT_SECRET:?Configura JWT_SECRET}
+      SEED_ENABLED: "false"
+      FRONTEND_ORIGIN: ${FRONTEND_ORIGIN:-http://localhost:4202}
+      ADMIN_INICIAL_USUARIO: ${ADMIN_INICIAL_USUARIO:-}
+      ADMIN_INICIAL_CLAVE: ${ADMIN_INICIAL_CLAVE:-}
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: unless-stopped
+
+  web:
+    build: ./frontend
+    ports:
+      - "127.0.0.1:${WEB_PORT:-4202}:80"
+    depends_on:
+      - api
+    restart: unless-stopped
+
+volumes:
+  formulas_db:
+

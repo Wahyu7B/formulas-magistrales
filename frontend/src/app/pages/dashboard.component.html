@@ -62,6 +62,7 @@
   </section>
 
   <div class="dashboard-content">
+    @if (auth.puedeVerPacientes()) {
     <section class="dashboard-panel recent-panel" aria-labelledby="recent-title">
       <div class="panel-heading">
         <div>
@@ -97,6 +98,7 @@
         </div>
       }
     </section>
+    }
 
     <section class="dashboard-panel actions-panel" aria-labelledby="actions-title">
       <div class="panel-heading">
@@ -118,6 +120,7 @@
           </a>
         }
 
+        @if (auth.puedeVerPacientes()) {
         <a routerLink="/formulas" class="dashboard-action">
           <span class="action-icon" aria-hidden="true">F</span>
           <span>
@@ -126,7 +129,9 @@
           </span>
           <span class="action-arrow" aria-hidden="true">→</span>
         </a>
+        }
       </div>
     </section>
   </div>
 </div>
+
